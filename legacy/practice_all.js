@@ -5,7 +5,7 @@
  * 西北农林科技大学 实验室安全教育与考试系统
  * “安全考试 → 刷题练习”全部 5703 题一键刷完
  *
- * 原理（已实测）：
+ * 原理（已验证）：
  *  - POST /exam/user/practice/list 返回 13 个知识点及各自题量（共 5703）。
  *  - GET  /exam/user/practice/panel?knowledgePointId=... 返回该知识点的题号与 answerStatus。
  *  - GET  /exam/user/practice/questionDetail?questionId=... 返回 correctAnswer。

@@ -5,7 +5,7 @@
  * 西北农林科技大学 实验室安全教育与考试系统
  * “安全学习 → 知识学习”全部课件一键学完
  *
- * 原理（已实测）：
+ * 原理（已验证）：
  *  - 每门课件有 minLearningDuration（最低学习时长，秒）。
  *  - POST /exam/user/courseware/learning/reportProgress 每次最多累计 120 秒
  *    （duration > 120 会被后台截到 120）。
