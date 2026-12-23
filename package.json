@@ -1,0 +1,17 @@
+{
+  "name": "nwafu-lab-safety-script",
+  "version": "1.0.0",
+  "private": true,
+  "description": "西北农林科技大学实验室安全与考试系统刷课脚本（学习 / 刷题 / 应知应会考试一键完成）",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node all_in_one.js --check",
+    "all": "node all_in_one.js",
+    "learn": "node all_in_one.js --only=learn",
+    "practice": "node all_in_one.js --only=practice",
+    "exam": "node all_in_one.js --only=exam"
+  }
+}
