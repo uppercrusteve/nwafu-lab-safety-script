@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-'use strict';
+"use strict";
 
 /**
  * 西北农林科技大学 实验室安全教育与考试系统
@@ -21,13 +21,15 @@
  *   $env:CONCURRENCY = 20          # 可选，并发数，默认 20
  */
 
-const API_BASE = 'https://labcontrol.nwafu.edu.cn/api';
-const TOKEN = process.env.LAB_TOKEN || '';
-const CHECK_ONLY = process.argv.includes('--check');
+const API_BASE = "https://labcontrol.nwafu.edu.cn/api";
+const TOKEN = process.env.LAB_TOKEN || "";
+const CHECK_ONLY = process.argv.includes("--check");
 const CONCURRENCY = Number(process.env.CONCURRENCY || 20);
 
 if (!TOKEN) {
-  console.error('缺少 LAB_TOKEN。请把登录后的 System-Platform-Token 放进环境变量 LAB_TOKEN。');
+  console.error(
+    "缺少 LAB_TOKEN。请把登录后的 System-Platform-Token 放进环境变量 LAB_TOKEN。",
+  );
   process.exit(1);
 }
 
@@ -40,14 +42,17 @@ async function api(method, path, body, tries = 4) {
       const res = await fetch(API_BASE + path, {
         method,
         headers: {
-          'Authorization': TOKEN,
-          'Content-Type': 'application/json;charset=utf-8'
+          Authorization: TOKEN,
+          "Content-Type": "application/json;charset=utf-8",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(20000),
       });
       const json = JSON.parse(await res.text());
-      if (json.code !== 200) throw new Error(method + ' ' + path + ' -> ' + json.code + ' ' + json.message);
+      if (json.code !== 200)
+        throw new Error(
+          method + " " + path + " -> " + json.code + " " + json.message,
+        );
       return json.data;
     } catch (err) {
       lastErr = err;
@@ -60,7 +65,10 @@ async function api(method, path, body, tries = 4) {
 async function getPracticeList() {
   const all = [];
   for (let page = 1; page <= 20; page++) {
-    const d = await api('POST', '/exam/user/practice/list', { page, pageSize: 50 });
+    const d = await api("POST", "/exam/user/practice/list", {
+      page,
+      pageSize: 50,
+    });
     all.push(...(d.records || []));
     if (all.length >= d.total) break;
   }
@@ -68,7 +76,10 @@ async function getPracticeList() {
 }
 
 function totalsOf(records) {
-  let total = 0, answered = 0, correct = 0, wrong = 0;
+  let total = 0,
+    answered = 0,
+    correct = 0,
+    wrong = 0;
   for (const k of records) {
     total += k.totalCount || 0;
     answered += k.answeredCount || 0;
@@ -81,11 +92,19 @@ function totalsOf(records) {
 async function collectUnanswered(records) {
   const out = [];
   for (const k of records) {
-    const panel = await api('GET', '/exam/user/practice/panel?knowledgePointId=' + encodeURIComponent(k.knowledgePointId));
+    const panel = await api(
+      "GET",
+      "/exam/user/practice/panel?knowledgePointId=" +
+        encodeURIComponent(k.knowledgePointId),
+    );
     for (const g of panel.questionTypeGroups || []) {
       for (const q of g.questions || []) {
         if (q.answerStatus !== 1) {
-          out.push({ questionId: q.questionId, knowledgePointId: k.knowledgePointId, knowledgePointName: k.knowledgePointName });
+          out.push({
+            questionId: q.questionId,
+            knowledgePointId: k.knowledgePointId,
+            knowledgePointName: k.knowledgePointName,
+          });
         }
       }
     }
@@ -97,26 +116,35 @@ async function buildAnswerMap(todo) {
   const map = new Map();
   // 题库列表带 correctAnswer，一次 500 条，省掉 5554 次 questionDetail 请求
   for (let page = 1; page <= 30; page++) {
-    const d = await api('POST', '/exam/elQuestionBank/list', { page, pageSize: 500 });
+    const d = await api("POST", "/exam/elQuestionBank/list", {
+      page,
+      pageSize: 500,
+    });
     const recs = d.records || [];
     for (const r of recs) map.set(r.id, r.correctAnswer);
     if (recs.length === 0) break;
     if (page * 500 >= d.total) break;
   }
-  console.log('题库列表已取答案：' + map.size);
+  console.log("题库列表已取答案：" + map.size);
 
   const missing = todo.filter((q) => !map.has(q.questionId));
-  console.log('题库列表未覆盖、改用 questionDetail 的题数：' + missing.length);
+  console.log("题库列表未覆盖、改用 questionDetail 的题数：" + missing.length);
   for (let i = 0; i < missing.length; i += 20) {
     const batch = missing.slice(i, i + 20);
-    const rr = await Promise.all(batch.map(async (q) => {
-      try {
-        const d = await api('GET', '/exam/user/practice/questionDetail?questionId=' + encodeURIComponent(q.questionId));
-        return { id: q.questionId, answer: d.correctAnswer };
-      } catch (e) {
-        return { id: q.questionId, answer: null };
-      }
-    }));
+    const rr = await Promise.all(
+      batch.map(async (q) => {
+        try {
+          const d = await api(
+            "GET",
+            "/exam/user/practice/questionDetail?questionId=" +
+              encodeURIComponent(q.questionId),
+          );
+          return { id: q.questionId, answer: d.correctAnswer };
+        } catch (e) {
+          return { id: q.questionId, answer: null };
+        }
+      }),
+    );
     for (const x of rr) if (x.answer) map.set(x.id, x.answer);
   }
   return map;
@@ -124,46 +152,75 @@ async function buildAnswerMap(todo) {
 
 async function main() {
   let records = await getPracticeList();
-  console.log('刷题练习总题量：' + JSON.stringify(totalsOf(records)));
+  console.log("刷题练习总题量：" + JSON.stringify(totalsOf(records)));
   if (CHECK_ONLY) {
-    for (const k of records) console.log('  ' + k.knowledgePointName + '：' + k.answeredCount + '/' + k.totalCount + '，正确 ' + k.correctCount);
+    for (const k of records)
+      console.log(
+        "  " +
+          k.knowledgePointName +
+          "：" +
+          k.answeredCount +
+          "/" +
+          k.totalCount +
+          "，正确 " +
+          k.correctCount,
+      );
     return;
   }
 
   const todo = await collectUnanswered(records);
   if (todo.length === 0) {
-    console.log('全部题目均已答对。');
+    console.log("全部题目均已答对。");
   } else {
-    console.log('未答对：' + todo.length + ' 题，开始批量提交');
+    console.log("未答对：" + todo.length + " 题，开始批量提交");
     const answers = await buildAnswerMap(todo);
-    let next = 0, ok = 0;
+    let next = 0,
+      ok = 0;
     const failed = [];
     async function worker() {
       while (next < todo.length) {
         const q = todo[next++];
         const ans = answers.get(q.questionId);
-        if (!ans) { failed.push({ id: q.questionId, reason: '无答案' }); continue; }
+        if (!ans) {
+          failed.push({ id: q.questionId, reason: "无答案" });
+          continue;
+        }
         try {
-          const r = await api('POST', '/exam/user/practice/submit', { questionId: q.questionId, userAnswer: ans });
+          const r = await api("POST", "/exam/user/practice/submit", {
+            questionId: q.questionId,
+            userAnswer: ans,
+          });
           if (r && r.answerStatus === 1) ok++;
           else failed.push({ id: q.questionId, result: r });
-          if (ok % 500 === 0) console.log('  已答对 ' + ok + ' / ' + todo.length);
+          if (ok % 500 === 0)
+            console.log("  已答对 " + ok + " / " + todo.length);
         } catch (err) {
           failed.push({ id: q.questionId, error: String(err) });
         }
       }
     }
     await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
-    console.log('本次答对：' + ok + '，失败：' + failed.length);
+    console.log("本次答对：" + ok + "，失败：" + failed.length);
     if (failed.length) console.log(JSON.stringify(failed).slice(0, 1000));
   }
 
   records = await getPracticeList();
-  console.log('最终刷题练习状态：' + JSON.stringify(totalsOf(records)));
-  for (const k of records) console.log('  ' + k.knowledgePointName + '：' + k.answeredCount + '/' + k.totalCount + '，正确率 ' + k.correctRate + '%');
+  console.log("最终刷题练习状态：" + JSON.stringify(totalsOf(records)));
+  for (const k of records)
+    console.log(
+      "  " +
+        k.knowledgePointName +
+        "：" +
+        k.answeredCount +
+        "/" +
+        k.totalCount +
+        "，正确率 " +
+        k.correctRate +
+        "%",
+    );
 }
 
 main().catch((err) => {
-  console.error('ERROR:', err && err.stack ? err.stack : err);
+  console.error("ERROR:", err && err.stack ? err.stack : err);
   process.exit(1);
 });

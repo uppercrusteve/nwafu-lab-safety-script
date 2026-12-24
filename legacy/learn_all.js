@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-'use strict';
+"use strict";
 
 /**
  * 西北农林科技大学 实验室安全教育与考试系统
@@ -20,14 +20,16 @@
  *   $env:CONCURRENCY = 10         # 可选，并发数，默认 10
  */
 
-const API_BASE = 'https://labcontrol.nwafu.edu.cn/api';
-const TOKEN = process.env.LAB_TOKEN || '';
-const CHECK_ONLY = process.argv.includes('--check');
+const API_BASE = "https://labcontrol.nwafu.edu.cn/api";
+const TOKEN = process.env.LAB_TOKEN || "";
+const CHECK_ONLY = process.argv.includes("--check");
 const CONCURRENCY = Number(process.env.CONCURRENCY || 10);
 const MIN_RATIO = 0.8;
 
 if (!TOKEN) {
-  console.error('缺少 LAB_TOKEN。请把登录后的 System-Platform-Token 放进环境变量 LAB_TOKEN。');
+  console.error(
+    "缺少 LAB_TOKEN。请把登录后的 System-Platform-Token 放进环境变量 LAB_TOKEN。",
+  );
   process.exit(1);
 }
 
@@ -40,14 +42,17 @@ async function api(method, path, body, tries = 4) {
       const res = await fetch(API_BASE + path, {
         method,
         headers: {
-          'Authorization': TOKEN,
-          'Content-Type': 'application/json;charset=utf-8'
+          Authorization: TOKEN,
+          "Content-Type": "application/json;charset=utf-8",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(20000),
       });
       const json = JSON.parse(await res.text());
-      if (json.code !== 200) throw new Error(method + ' ' + path + ' -> ' + json.code + ' ' + json.message);
+      if (json.code !== 200)
+        throw new Error(
+          method + " " + path + " -> " + json.code + " " + json.message,
+        );
       return json.data;
     } catch (err) {
       lastErr = err;
@@ -60,7 +65,10 @@ async function api(method, path, body, tries = 4) {
 async function fetchAll() {
   const all = [];
   for (let page = 1; page <= 20; page++) {
-    const d = await api('POST', '/exam/user/courseware/learning/list', { page, pageSize: 200 });
+    const d = await api("POST", "/exam/user/courseware/learning/list", {
+      page,
+      pageSize: 200,
+    });
     all.push(...(d.records || []));
     if (all.length >= d.total) break;
   }
@@ -82,27 +90,40 @@ async function doCourse(c) {
   const target = Math.ceil(c.minLearningDuration * MIN_RATIO);
   while (learned < target) {
     const step = Math.min(120, target - learned);
-    await api('POST', '/exam/user/courseware/learning/reportProgress', {
-      coursewareId: c.coursewareId, courseId: 0, examId: 0, duration: step
+    await api("POST", "/exam/user/courseware/learning/reportProgress", {
+      coursewareId: c.coursewareId,
+      courseId: 0,
+      examId: 0,
+      duration: step,
     });
     learned += step;
   }
-  await api('POST', '/exam/user/courseware/learning/confirmCompletion', {
-    coursewareId: c.coursewareId, courseId: 0, examId: 0
+  await api("POST", "/exam/user/courseware/learning/confirmCompletion", {
+    coursewareId: c.coursewareId,
+    courseId: 0,
+    examId: 0,
   });
 }
 
 async function main() {
   let all = await fetchAll();
-  console.log('课件总数：' + all.length + '，状态统计：' + JSON.stringify(summarize(all)));
+  console.log(
+    "课件总数：" + all.length + "，状态统计：" + JSON.stringify(summarize(all)),
+  );
 
   if (CHECK_ONLY) return;
 
   const todo = all.filter((c) => c.learnStatus !== 2);
   if (todo.length === 0) {
-    console.log('全部课件已学完。');
+    console.log("全部课件已学完。");
   } else {
-    console.log('剩余未学完：' + todo.length + ' 门，开始批量学习（并发 ' + CONCURRENCY + '）...');
+    console.log(
+      "剩余未学完：" +
+        todo.length +
+        " 门，开始批量学习（并发 " +
+        CONCURRENCY +
+        "）...",
+    );
     let next = 0;
     let ok = 0;
     const failed = [];
@@ -112,28 +133,40 @@ async function main() {
         try {
           await doCourse(c);
           ok++;
-          if (ok % 20 === 0) console.log('  已学完 ' + ok + ' / ' + todo.length);
+          if (ok % 20 === 0)
+            console.log("  已学完 " + ok + " / " + todo.length);
         } catch (err) {
-          failed.push({ coursewareId: c.coursewareId, name: c.coursewareName, error: String(err) });
+          failed.push({
+            coursewareId: c.coursewareId,
+            name: c.coursewareName,
+            error: String(err),
+          });
         }
       }
     }
     await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
-    console.log('本次完成：' + ok + '，失败：' + failed.length);
+    console.log("本次完成：" + ok + "，失败：" + failed.length);
     if (failed.length) console.log(JSON.stringify(failed).slice(0, 1000));
   }
 
   all = await fetchAll();
-  console.log('最终状态：' + JSON.stringify(summarize(all)));
+  console.log("最终状态：" + JSON.stringify(summarize(all)));
   try {
-    const bs = await api('GET', '/exam/elLabEduRelation/bindStatus');
-    console.log('completedStudyHours=' + bs.completedStudyHours + '，totalPoints=' + bs.totalPoints + '，bindStatus=' + bs.bindStatus);
+    const bs = await api("GET", "/exam/elLabEduRelation/bindStatus");
+    console.log(
+      "completedStudyHours=" +
+        bs.completedStudyHours +
+        "，totalPoints=" +
+        bs.totalPoints +
+        "，bindStatus=" +
+        bs.bindStatus,
+    );
   } catch (e) {
-    console.log('bindStatus 读取失败：' + e.message);
+    console.log("bindStatus 读取失败：" + e.message);
   }
 }
 
 main().catch((err) => {
-  console.error('ERROR:', err && err.stack ? err.stack : err);
+  console.error("ERROR:", err && err.stack ? err.stack : err);
   process.exit(1);
 });
